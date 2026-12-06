@@ -9,6 +9,8 @@ EXCHANGE_API_URL = os.environ.get(
     "EXCHANGE_API_URL", "https://open.er-api.com/v6/latest/{base}"
 )
 MAX_TOOL_STEPS = int(os.environ.get("EXPENSEMATE_MAX_STEPS", "5"))
+# HW3 self-reflection checks: "on" (default) or "off" (the HW2 behaviour).
+REFLECTION = os.environ.get("EXPENSEMATE_REFLECTION", "on").strip().lower() not in {"off", "0", "false", "no"}
 DEFAULT_CURRENCY = "TWD"
 
 CATEGORIES = [

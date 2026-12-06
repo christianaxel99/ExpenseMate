@@ -9,8 +9,20 @@ It is a single tool-using **ReAct agent**: a local LLM (served by Ollama) decide
 which tool to call, the agent runs the tool, gives the result back to the LLM,
 and repeats until it can answer. All arithmetic is done by tools, never by the LLM.
 
+Since HW3 the agent also **checks its own work (self-reflection)**: before a
+tool runs and before an answer is sent, rule-based checks compare the plan with
+what the user said and what the tools returned. If something is wrong (an amount
+the user never gave, a correction saved as a new record, a conversion amount
+guessed before the total was known, asking the user for an id it can look up,
+claiming a change that did not happen, a number no tool produced), the critique
+goes back to the LLM, which revises its plan. A draft that still contains invented
+numbers after two revisions is never shown to the user.
+
 ```
 User (CLI) ──► Agent loop (ReAct, max 5 tool steps) ──► Ollama LLM (host)
+                   │            │                 ▲
+                   │            │                 │ critique
+                   │       Self-reflection checks ┘ (before writes / before answering)
                    │            │
                 Tools      Chat history (short-term memory)
                    │
@@ -26,6 +38,7 @@ Containerfile        Podman image for the agent application
 run.py               starts the command-line chat
 src/expensemate/
     agent.py         agent loop, Ollama wrapper, execution trace
+    reflection.py    self-reflection checks (HW3)
     tools.py         the 5 tools + their schemas for the LLM
     db.py            SQLite storage (amounts stored as integer cents)
     prompts.py       system prompt
@@ -34,10 +47,14 @@ src/expensemate/
 tests/
     test_tools.py    unit tests for the tools (no LLM needed)
     test_agent.py    agent-loop tests with a scripted fake LLM
-    eval_cases.json  13 end-to-end test cases for the real model
+    test_reflection.py  self-reflection tests with a scripted fake LLM
+    eval_cases.json  21 end-to-end test cases for the real model
     run_eval.py      runs the cases against the real model and scores them
+    results/         saved evaluation runs (JSON, with full traces)
 documents/
     HW2_report.md    tool definitions, execution trace, failure cases
+    HW3_report.md    self-reflection enhancement and before/after experiment
+    HW3_report.pdf   the same report as submitted (PDF)
 ```
 
 ## Tools
@@ -112,6 +129,7 @@ python run.py --trace
 | `EXPENSEMATE_DB` | `data/expenses.db` (container: `/data/expenses.db`) | database file |
 | `EXPENSEMATE_LOG_DIR` | `logs` (container: `/data/logs`) | where traces are saved |
 | `EXPENSEMATE_MAX_STEPS` | `5` | maximum tool steps per request |
+| `EXPENSEMATE_REFLECTION` | `on` | `off` turns the self-reflection checks off (the HW2 agent) |
 | `EXCHANGE_API_URL` | `https://open.er-api.com/v6/latest/{base}` | exchange-rate API (free, no key) |
 
 Example: `podman run -it --rm -e OLLAMA_MODEL=llama3.1:8b -v expensemate-data:/data expensemate`
@@ -131,6 +149,13 @@ End-to-end evaluation with the real model (needs Ollama running):
 podman run --rm --entrypoint python expensemate tests/run_eval.py
 ```
 or locally: `python tests/run_eval.py`. Results are saved in `tests/results/`.
+
+HW3 before/after comparison (each case run 3 times, since the model's answers vary):
+
+```
+python tests/run_eval.py --reflection off --repeat 3
+python tests/run_eval.py --reflection on  --repeat 3
+```
 
 Automatic check on GitHub: every push runs `.github/workflows/podman.yml` on a
 GitHub Ubuntu server. It builds the image with `podman build`, runs the tests inside
@@ -167,5 +192,5 @@ This project was developed with help from an AI coding assistant (Claude, by
 Anthropic), which helped write code, tests and documentation. The project idea,
 requirements and design come from my HW1 planning document. I ran the agent,
 the tests and the evaluation myself, and reviewed the results reported in
-`documents/HW2_report.md`. Commits made with the assistant's help are marked
+`documents/HW2_report.md` and `documents/HW3_report.md`. Commits made with the assistant's help are marked
 `Co-Authored-By: Claude` in the history.
