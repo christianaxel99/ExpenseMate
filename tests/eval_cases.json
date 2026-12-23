@@ -97,5 +97,11 @@
      {"amount": 250, "category": "Transport", "note": "taxi", "date": 0},
      {"amount": 30, "category": "Transport", "note": "MRT", "date": 0},
      {"amount": 120, "category": "Food", "note": "lunch", "date": 0}],
-   "expect": {"tools_called": ["query_expenses", "convert_currency"], "convert_amounts": [280]}}
+   "expect": {"tools_called": ["query_expenses", "convert_currency"], "convert_amounts": [280]}},
+
+  {"id": "22", "type": "Amount in words (Chinese)", "turns": ["午餐一百"],
+   "expect": {"records": [{"amount": 100, "currency": "TWD", "category": "Food", "date": 0}]}},
+
+  {"id": "23", "type": "Amount in words (English)", "turns": ["coffee fifty"],
+   "expect": {"records": [{"amount": 50, "currency": "TWD", "category": "Food", "date": 0}]}}
 ]

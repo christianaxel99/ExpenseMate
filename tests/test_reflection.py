@@ -152,20 +152,32 @@ def test_announced_but_not_done_is_caught():
 
 def test_dependent_value_waits_for_the_other_tool():
     # Seen in HW2/HW3 runs: query + convert planned together, convert amount guessed (0 or 1).
+    # HW4: the total is already known, so the call is repaired and runs with 200 at once
+    # (in HW4 eval case 08 the model ignored the critique and wrote a made-up number).
     agent, llm, tb = make_agent([
         LLMReply("", [call("query_expenses", category="Food", period="today"),
                       call("convert_currency", amount=1, from_currency="TWD", to_currency="IDR")]),
-        LLMReply("", [call("convert_currency", amount=200, from_currency="TWD", to_currency="IDR")]),
         LLMReply("You spent 200 TWD on food today, about 100,000 IDR.", []),
     ])
     tb.run("add_expense", {"amount": 200, "category": "Food", "note": "dinner"})
     reply = agent.handle("food today, and in rupiah?")
     assert "100,000 IDR" in reply
-    # the total is already known, so the critique names the exact call to make
-    assert "amount 1 is a guess. The total is 200 TWD" in seen_text(llm, 1)
+    assert any(s.kind == "reflection" and "repaired to the queried total 200" in s.data["critique"]
+               for s in agent.last_trace)
     conv = [s for s in agent.last_trace if s.kind == "observation"
             and s.data["name"] == "convert_currency" and s.data["result"].get("ok")]
     assert len(conv) == 1 and conv[0].data["result"]["amount"] == 200.0
+    assert agent.last_stats["llm_calls"] == 2
+
+
+def test_convert_is_not_repaired_when_currency_differs():
+    # The guessed call converts from USD but the total is in TWD: no safe repair, critique only.
+    r = Reflector()
+    results = [("query_expenses", {"ok": True, "totals": {"TWD": 200}})]
+    bad = call("convert_currency", amount=1, from_currency="USD", to_currency="IDR")
+    assert r.repair_tool_call(bad, results) is None
+    ntd = call("convert_currency", amount=0, from_currency="NTD", to_currency="IDR")
+    assert r.repair_tool_call(ntd, results)["arguments"]["amount"] == 200.0
 
 
 def test_convert_amount_must_be_grounded():
@@ -206,3 +218,99 @@ def test_invented_rate_and_small_decimal_are_caught():
     critique = r.check_answer("You spent 280 TWD. At 1 TWD = 0.0325 USD that is about 9.1 USD.",
                               [("query_expenses", {"ok": True})], grounding)
     assert critique and "0.0325" in critique and "9.1" in critique
+
+
+# ---------------------------------------------------------------- HW4 additions
+
+def test_correction_answered_with_question_is_revised_into_update():
+    # HW3 eval case 16: "actually the taxi was 200" -> model asked to confirm the date.
+    agent, llm, tb = make_agent([
+        LLMReply("", [call("add_expense", amount=250, category="Transport", note="taxi")]),
+        LLMReply("Saved taxi 250 TWD.", []),
+        LLMReply("Can you confirm the date for the taxi expense?", []),
+        LLMReply("", [call("update_expense", record_id=1, amount=200)]),
+        LLMReply("I've updated the taxi to 200 TWD.", []),
+    ])
+    agent.handle("taxi 250")
+    reply = agent.handle("actually the taxi was 200")
+    q = tb.run("query_expenses", {})
+    assert q["count"] == 1 and q["totals"] == {"TWD": 200}
+    assert "update_expense with record_id 1 and amount 200" in seen_text(llm, 3)
+    assert reply == "I've updated the taxi to 200 TWD."
+
+
+def test_real_clarifying_question_is_not_blocked():
+    # No new amount in the message: asking is the right thing to do.
+    r = Reflector()
+    rec = {"id": 1, "note": "taxi", "amount": 250, "currency": "TWD", "date": "2026-12-23"}
+    assert r.check_answer("What should the taxi be changed to?", [], "taxi 250",
+                          "the taxi is wrong", [rec]) is None
+    # Same amount repeated: nothing to correct.
+    assert r.check_answer("It is already 250, anything else?", [], "taxi 250",
+                          "actually the taxi was 250", [rec]) is None
+
+
+def test_word_amounts_are_read():
+    from expensemate.reflection import numbers_in
+    assert 100 in numbers_in("午餐一百", words=True)
+    assert 250 in numbers_in("計程車兩百五十", words=True)
+    assert 35 in numbers_in("飲料三十五", words=True)
+    assert 12000 in numbers_in("一萬兩千", words=True)
+    assert 50 in numbers_in("coffee fifty", words=True)
+    assert 120 in numbers_in("lunch one hundred twenty", words=True)
+    assert 100 in numbers_in("a hundred for books", words=True)
+    # Item counts are not amounts, and words are not read unless asked.
+    assert numbers_in("我買了一本書", words=True) == []
+    assert numbers_in("two coffees", words=True) == []
+    assert numbers_in("十分抱歉") == []
+
+
+def test_word_amount_is_saved_but_count_is_not():
+    agent, llm, tb = make_agent([
+        LLMReply("", [call("add_expense", amount=100, category="Food", note="午餐")]),
+        LLMReply("已記錄午餐 100 TWD。", []),
+    ])
+    agent.handle("午餐一百")
+    assert tb.run("query_expenses", {})["count"] == 1
+    # "一本書" gives no amount: a guessed 1 (or 300) is still blocked.
+    agent, llm, tb = make_agent([
+        LLMReply("", [call("add_expense", amount=1, category="Education", note="書")]),
+        LLMReply("這本書多少錢？", []),
+    ])
+    agent.handle("我買了一本書")
+    assert tb.run("query_expenses", {})["count"] == 0
+
+
+def test_delete_with_one_match_is_done_not_confirmed():
+    # HW4 eval cases 10/18: the record was found, then the model asked "Do you want to delete it?"
+    agent, llm, tb = make_agent([
+        LLMReply("", [call("query_expenses", keyword="coffee")]),
+        LLMReply("I found your coffee expense from today. Do you want to delete it?", []),
+        LLMReply("", [call("delete_expense", record_id=1)]),
+        LLMReply("I've deleted the coffee record (80 TWD).", []),
+    ])
+    tb.run("add_expense", {"amount": 80, "category": "Food", "note": "coffee"})
+    tb.run("add_expense", {"amount": 120, "category": "Food", "note": "lunch"})
+    agent.handle("Delete the coffee record")
+    assert tb.run("query_expenses", {})["totals"] == {"TWD": 120}
+    assert "call delete_expense with record_id 1" in seen_text(llm, 2)
+
+
+def test_delete_with_several_matches_may_ask():
+    r = Reflector()
+    found = {"ok": True, "count": 2, "records": [
+        {"id": 1, "note": "lunch", "amount": 120, "currency": "TWD", "date": "2026-11-19"},
+        {"id": 2, "note": "lunch", "amount": 90, "currency": "TWD", "date": "2026-11-19"}]}
+    assert r.check_answer("Which lunch do you mean, 120 or 90 TWD?",
+                          [("query_expenses", found)], "120 90", "delete the lunch") is None
+
+
+def test_delete_target_named_among_several_found():
+    # HW4 eval case 18: lookup listed all of today's records; only one is named "MRT".
+    r = Reflector()
+    found = {"ok": True, "count": 2, "records": [
+        {"id": 1, "note": "MRT", "amount": 30, "currency": "TWD", "date": "2026-11-19"},
+        {"id": 2, "note": "lunch", "amount": 120, "currency": "TWD", "date": "2026-11-19"}]}
+    c = r.check_answer("I found your MRT expense. Do you want to delete it?",
+                       [("query_expenses", found)], "30 120", "Remove the MRT expense")
+    assert "call delete_expense with record_id 1" in c

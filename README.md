@@ -18,6 +18,12 @@ claiming a change that did not happen, a number no tool produced), the critique
 goes back to the LLM, which revises its plan. A draft that still contains invented
 numbers after two revisions is never shown to the user.
 
+Final version (HW4): the agent follows a clear **ask-or-act rule** — it finishes a
+task when the user's words plus a tool lookup give everything needed (e.g.
+"actually the taxi was 200" updates the record at once) and asks only when a needed
+value is missing (e.g. "I bought a book"). It also reads amounts written in words
+("午餐一百", "coffee fifty").
+
 ```
 User (CLI) ──► Agent loop (ReAct, max 5 tool steps) ──► Ollama LLM (host)
                    │            │                 ▲
@@ -48,13 +54,17 @@ tests/
     test_tools.py    unit tests for the tools (no LLM needed)
     test_agent.py    agent-loop tests with a scripted fake LLM
     test_reflection.py  self-reflection tests with a scripted fake LLM
-    eval_cases.json  21 end-to-end test cases for the real model
+    eval_cases.json  23 end-to-end test cases for the real model
     run_eval.py      runs the cases against the real model and scores them
     results/         saved evaluation runs (JSON, with full traces)
 documents/
     HW2_report.md    tool definitions, execution trace, failure cases
     HW3_report.md    self-reflection enhancement and before/after experiment
     HW3_report.pdf   the same report as submitted (PDF)
+    HW4_planning_document.md/.pdf  final planning document (part A)
+    HW4_technical_report.md/.pdf   final technical report (part B)
+    HW4_self_evaluation.md/.pdf    test results and self-evaluation (part D)
+    architecture.svg               system architecture diagram
 ```
 
 ## Tools
@@ -157,6 +167,12 @@ python tests/run_eval.py --reflection off --repeat 3
 python tests/run_eval.py --reflection on  --repeat 3
 ```
 
+Final evaluation (HW4, 23 cases × 3 runs):
+
+```
+python tests/run_eval.py --reflection on --repeat 3
+```
+
 Automatic check on GitHub: every push runs `.github/workflows/podman.yml` on a
 GitHub Ubuntu server. It builds the image with `podman build`, runs the tests inside
 the container, and starts the chat once to check that it handles a missing LLM
@@ -192,5 +208,5 @@ This project was developed with help from an AI coding assistant (Claude, by
 Anthropic), which helped write code, tests and documentation. The project idea,
 requirements and design come from my HW1 planning document. I ran the agent,
 the tests and the evaluation myself, and reviewed the results reported in
-`documents/HW2_report.md` and `documents/HW3_report.md`. Commits made with the assistant's help are marked
+`documents/HW2_report.md`, `documents/HW3_report.md` and the HW4 documents. Commits made with the assistant's help are marked
 `Co-Authored-By: Claude` in the history.

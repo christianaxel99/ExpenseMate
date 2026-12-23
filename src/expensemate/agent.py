@@ -132,7 +132,8 @@ class ExpenseAgent:
                 critique = None
                 if self.reflector:
                     critique = self.reflector.check_answer(draft, turn_results,
-                                                           self._grounding_text())
+                                                           self._grounding_text(),
+                                                           user_text, self.session_records)
                 if critique and answer_revisions >= self.reflector.max_answer_revisions                         and is_unsafe(critique):
                     # Out of revisions and the draft still invents numbers or claims a
                     # change that did not happen: do not show it to the user.
@@ -183,6 +184,20 @@ class ExpenseAgent:
                         call, user_text, self.session_records, step_grounding,
                         earlier_in_step=[c["name"] for c in out.tool_calls[:idx]],
                         turn_results=turn_results)
+                    # HW4: a guessed conversion amount with a known total is repaired
+                    # (run with the real total) instead of only being sent back.
+                    if critique and "is a guess. The total is" in critique:
+                        repaired = self.reflector.repair_tool_call(call, turn_results)
+                        if repaired:
+                            reflections += 1
+                            trace.append(Step("reflection", {
+                                "on": call["name"],
+                                "critique": f"amount {call['arguments'].get('amount')} is a guess; "
+                                            f"repaired to the queried total "
+                                            f"{repaired['arguments']['amount']:.10g}"}))
+                            call, critique = repaired, None
+                            trace.append(Step("tool_call", {"name": call["name"],
+                                                            "arguments": call["arguments"]}))
                     key = json.dumps(call, sort_keys=True, default=str)
                     # The "correction" critique may be overruled: if the model plans
                     # the same call again, it has decided this is a new expense.
