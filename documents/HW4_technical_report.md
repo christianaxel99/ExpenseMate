@@ -11,7 +11,7 @@ ExpenseMate is a command-line expense tracker that understands ordinary sentence
 | | |
 |---|---|
 | Code | Python 3.12, ~1,100 lines in `src/expensemate/` (no agent framework) |
-| Tests | 49 unit/agent-loop tests (no LLM) + 23 end-to-end cases run with the real model |
+| Tests | 50 unit/agent-loop tests (no LLM) + 23 end-to-end cases run with the real model |
 | Final result | 69/69 = 100 % of test runs passed (see part D) |
 
 ## 2. System Architecture
@@ -155,7 +155,7 @@ podman run -it --rm -v expensemate-data:/data expensemate --trace    # chat + tr
 podman run --rm --entrypoint python expensemate -m pytest -q         # tests
 ```
 
-**Continuous integration:** `.github/workflows/podman.yml` runs on every push on a GitHub Ubuntu server: `podman build`, the 49 tests inside the container, and one chat message with no LLM server, which must give the "could not reach the language model" reply instead of crashing. (On my own laptop WSL cannot be installed because of a damaged Windows component, so the Podman machine runs in CI; the agent itself was run locally with the same code.)
+**Continuous integration:** `.github/workflows/podman.yml` runs on every push on a GitHub Ubuntu server: `podman build`, the 50 tests inside the container, and one chat message with no LLM server, which must give the "could not reach the language model" reply instead of crashing. (On my own laptop WSL cannot be installed because of a damaged Windows component, so the Podman machine runs in CI; the agent itself was run locally with the same code.)
 
 ## 11. Error Handling
 
@@ -174,7 +174,7 @@ HW2 documented seven failure cases with traces (`documents/HW2_report.md`); all 
 
 ## 12. Evaluation Method
 
-1. **Unit and agent-loop tests** (`tests/test_tools.py`, `test_agent.py`, `test_reflection.py`; 49 tests, < 1 s, no LLM). A scripted fake LLM replays real failures (e.g. case 16) and checks that the critique reaches the model and the revised plan runs. Run on every push inside Podman.
+1. **Unit and agent-loop tests** (`tests/test_tools.py`, `test_agent.py`, `test_reflection.py`; 50 tests, < 1 s, no LLM). A scripted fake LLM replays real failures (e.g. case 16) and checks that the critique reaches the model and the revised plan runs. Run on every push inside Podman.
 2. **End-to-end evaluation** (`tests/run_eval.py`, 23 cases in `tests/eval_cases.json`). Each case: fresh in-memory database, optional seed records, one or two user turns, automatic scoring of saved records, numbers in the reply, tools called / not called, conversion amounts, question asked. Each case runs 3 times. Results with full traces are saved in `tests/results/`.
 3. **Before/after** (HW3): same cases with `--reflection off`.
 
@@ -215,6 +215,7 @@ Full steps are in `README.md`; summary:
 | Build | `podman build -t expensemate .` |
 | Run | `podman run -it --rm -v expensemate-data:/data expensemate [--trace]` |
 | Test | `podman run --rm --entrypoint python expensemate -m pytest -q`; real-model evaluation: `python tests/run_eval.py --repeat 3` |
+| Demo | `podman run --rm expensemate --demo --trace`: a scripted 8-turn conversation on an in-memory database (all five tools, a correction, a question when the amount is missing); real output in `documents/demo_transcript.md` |
 | Without container | `python -m venv .venv`, activate, `pip install -r requirements.txt`, `python run.py --trace` |
 
 **Expected output:**

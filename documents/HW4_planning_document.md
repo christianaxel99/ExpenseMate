@@ -132,7 +132,7 @@ This covers adding, querying, converting and correcting, and both sides of the a
 | Security and privacy | Expenses stay in a local SQLite file; the LLM runs locally; only currency codes go to the exchange-rate API | Met |
 | Deployment | Agent in a Podman container built from `Containerfile`; database on a volume; build and tests run in Podman on every push (GitHub Actions) | Met |
 | Usability | Plain sentences in a CLI chat; every change is echoed back; `--trace` shows each step | Met |
-| Maintainability | Each tool is a separate function with a schema, documented input/output and error handling; 49 unit tests run without an LLM | Met |
+| Maintainability | Each tool is a separate function with a schema, documented input/output and error handling; 50 unit tests run without an LLM | Met |
 
 ## 8. Agent Execution Requirements
 
@@ -205,7 +205,7 @@ ExpenseMate is a single tool-using agent with a ReAct loop and self-reflection. 
 
 ## 12. Evaluation Plan
 
-- **Unit and agent-loop tests** (49, no LLM; scripted fake LLM): tools, loop control, error handling, every reflection check. Run on every push inside Podman.
+- **Unit and agent-loop tests** (50, no LLM; scripted fake LLM): tools, loop control, error handling, every reflection check. Run on every push inside Podman.
 - **End-to-end test set** (`tests/eval_cases.json`, 23 cases): adds, Chinese and word amounts, queries, conversions, corrections, deletes, missing amounts, off-topic. Each case starts from a fresh database and is scored automatically (saved records, numbers in the reply, tools called, conversion amounts). Every case runs **3 times**, because the model's output varies.
 - **Performance measures** (section 2.1) plus **engineering metrics**: tool success rate, LLM calls per request, reflections fired.
 - **Before/after:** `--reflection off` runs the HW2 agent on the same cases (HW3 experiment).

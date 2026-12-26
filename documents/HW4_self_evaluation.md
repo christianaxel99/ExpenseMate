@@ -9,7 +9,7 @@
 | Evidence | Result |
 |---|---|
 | End-to-end test cases (real model, 3 runs each) | **69/69 runs passed (100 %)**, 23/23 cases passed in every run |
-| Unit and agent-loop tests (no LLM) | 49/49 pass; also run inside Podman on every push (GitHub Actions) |
+| Unit and agent-loop tests (no LLM) | 50/50 pass; also run inside Podman on every push (GitHub Actions) |
 | Tool calls | 102, 0 errors |
 | Average latency / LLM calls per case | 6.4 s / 2.65 |
 | Self-reflection critiques fired | 33, in 9 of 23 cases |
@@ -80,7 +80,7 @@ The ask-or-act rule in one sentence: **the agent acts when the user's words plus
 | Planning document (15 %) | All 13 sections; PEAS corrected; each requirement traced to code and test cases; technique table with reasons for "No" | Complete. Weakest part: targets were set by me, not by real users |
 | Technical report (8 %) | All 15 sections; RAG marked Not Applicable with reason; real traces; HW2→HW3→HW4 metrics | Complete |
 | Runnable system (12 %) | Podman image, volume, README with requirements, install, env vars, build, run, test, expected output, troubleshooting; CI builds and tests in Podman on every push | Runs and is tested. Weakness: Podman cannot run on my own laptop (WSL is broken there), so the container was verified in GitHub Actions, and the full agent was run locally without the container |
-| Testing and evaluation (5 %) | 23 cases × 3 runs, automatic scoring, saved traces, a failed run reported and fixed, 49 unit tests | Strong evidence for these behaviours; the test set is small, self-written and used for tuning (section 1) |
+| Testing and evaluation (5 %) | 23 cases × 3 runs, automatic scoring, saved traces, a failed run reported and fixed, 50 unit tests | Strong evidence for these behaviours; the test set is small, self-written and used for tuning (section 1) |
 
 **Requirement → design → implementation → evaluation.** Every functional requirement FR-01 to FR-10 names the file that implements it and the cases that test it (planning document section 6), and every case in the table above passes.
 

@@ -1,6 +1,6 @@
 """Command-line chat for ExpenseMate.
 
-Usage:  python run.py [--trace]
+Usage:  python run.py [--trace] [--demo]
 Type 'quit' to exit, '/trace' to turn the execution trace on or off.
 """
 import argparse
@@ -30,7 +30,14 @@ def save_trace(agent, reply):
 def main():
     parser = argparse.ArgumentParser(description="ExpenseMate expense tracker agent")
     parser.add_argument("--trace", action="store_true", help="print the execution trace")
+    parser.add_argument("--demo", action="store_true",
+                        help="play a scripted demo conversation (in-memory database)")
     args = parser.parse_args()
+
+    if args.demo:
+        from .demo import run_demo
+        run_demo(show_trace=args.trace)
+        return
 
     conn = db.connect(config.DB_PATH)
     agent = ExpenseAgent(OllamaLLM(), Toolbox(conn))

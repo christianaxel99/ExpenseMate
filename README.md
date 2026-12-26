@@ -50,6 +50,7 @@ src/expensemate/
     prompts.py       system prompt
     config.py        settings (environment variables)
     main.py          command-line chat
+    demo.py          scripted demo conversation (python run.py --demo)
 tests/
     test_tools.py    unit tests for the tools (no LLM needed)
     test_agent.py    agent-loop tests with a scripted fake LLM
@@ -65,6 +66,9 @@ documents/
     HW4_technical_report.md/.pdf   final technical report (part B)
     HW4_self_evaluation.md/.pdf    test results and self-evaluation (part D)
     architecture.svg               system architecture diagram
+    demo_transcript.md             real output of one demo run
+    ExpenseMate_demo.mp4           3-minute demo video (English voice, Traditional Chinese captions)
+    ExpenseMate_demo.zh-TW.srt     the video's captions as a subtitle file
 ```
 
 ## Tools
@@ -102,9 +106,20 @@ are given back to the LLM as an observation so it can fix the call or ask the us
    ```
 3. Get the code:
    ```
-   git clone <this repository URL>
+   git clone https://github.com/christianaxel99/ExpenseMate
    cd ExpenseMate
    ```
+
+## Dependencies
+
+Python packages (in `requirements.txt`, installed automatically by `podman build`):
+
+| Package | Version | Used for |
+|---|---|---|
+| `ollama` | >=0.6, <1.0 | Talking to the local Ollama server (chat with tool calling) |
+| `pytest` | >=8.0 | Running the unit tests |
+
+Everything else is the Python 3.12 standard library (`sqlite3`, `urllib`, `json`, `re`). The container base image is `python:3.12-slim`. Outside Python, the agent needs Ollama with the `qwen2.5:7b` model (see Installation); the exchange-rate API (open.er-api.com) needs no key, and built-in fallback rates are used when it cannot be reached.
 
 ## Build and run (Podman)
 
@@ -120,6 +135,23 @@ podman run -it --rm -v expensemate-data:/data expensemate --trace
 ```
 
 The database is kept in the `expensemate-data` volume, so your expenses survive restarts.
+
+## Demo
+
+To see the agent at work without typing anything, run the scripted demo. It plays an
+8-turn conversation (log three expenses, correct one, ask the total, convert it to USD,
+delete one, a missing amount that the agent asks about, and a summary) on a fresh
+in-memory database, so your saved expenses are not touched:
+
+```
+podman run --rm expensemate --demo --trace
+```
+
+or locally: `python run.py --demo --trace`. It takes about 45 seconds on a laptop
+(each turn is one or more calls to the local model). Leave out `--trace` to see only
+the conversation. The real output of one run, with notes on what each turn shows, is in
+[documents/demo_transcript.md](documents/demo_transcript.md). A narrated video of the
+same run is in [documents/ExpenseMate_demo.mp4](documents/ExpenseMate_demo.mp4).
 
 ## Run without a container (for development)
 

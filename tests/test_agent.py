@@ -120,3 +120,17 @@ def test_format_trace_has_all_parts():
     for part in ["[User Input]", "[Decision 1]", "[Tool Call]", "[Observation]",
                  "[Final Answer]", "[Stats]", "Need to save it."]:
         assert part in text
+
+
+def test_demo_runs_every_turn(capsys):
+    """The scripted demo plays all its turns and prints the final records."""
+    from expensemate.demo import DEMO_TURNS, run_demo
+
+    class PlainLLM:
+        def chat(self, messages, tools):
+            return LLMReply("Noted.", [])
+
+    run_demo(show_trace=True, llm=PlainLLM())
+    out = capsys.readouterr().out
+    assert out.count("you> ") == len(DEMO_TURNS)
+    assert "Records in the database at the end" in out
